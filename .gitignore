@@ -1,0 +1,6 @@
+# 개인 기록은 절대 올리지 않습니다
+*backup*
+rules*.json
+# 시세는 갱신할 때마다 새로 만들어 화면에만 올립니다
+site/data.json
+node_modules/

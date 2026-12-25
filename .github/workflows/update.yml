@@ -1,0 +1,55 @@
+name: 시세 갱신
+
+on:
+  schedule:            # 시각은 UTC. 한 번이 늦거나 빠져도 다음 번이 따라잡습니다.
+    - cron: "23 23 * * 1-5"   # 한국 화~토 08:23, 미국 장 마감 뒤
+    - cron: "47 3 * * 2-6"    # 한국 화~토 12:47, 늦게 확정된 종가
+    - cron: "17 8 * * 1-5"    # 한국 월~금 17:17, 한국 장 마감 뒤
+  workflow_dispatch:   # Actions 화면의 Run workflow 버튼
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: board
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: 시세 받기
+        run: node scripts/build.mjs
+      - name: 계산 시험
+        run: node test/run.mjs
+      - name: 자료 검사
+        run: node scripts/check.mjs --write
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: 갱신 날짜 적기
+        run: |
+          git add status.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "갱신 $(date -u +%F)"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: 예약이 꺼지지 않게 하기
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable"
