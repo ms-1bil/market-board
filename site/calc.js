@@ -86,6 +86,14 @@
     const [w1, w2] = RULES.split, avg = (buy1 * w1 + buy2 * w2) / (w1 + w2);
     return { buy1, buy2, stop, t1, t2, avg, fromPivot, rr: (t1 - avg) / (avg - stop), rrNow: (t1 - c) / (c - stop), risk: 1 - stop / avg };
   }
+  // 종가가 1차 매수가와 1차 목표가 중 어디에 가까운지. 0이면 매수가, 1이면 목표가에 닿은 것이고 0.5가 한가운데입니다.
+  function near(rows) {
+    const r = rows.slice(-300); if (r.length < 21) return null;
+    const I = indicators(r), L = levels(r, I), c = I.c[r.length - 1], b = L.buy1, t = L.t1;
+    if (!(b > 0 && t > b && L.stop < b)) return null;
+    const d = Math.abs(c - b);
+    return { c, buy: b, target: t, stop: L.stop, at: c >= t ? c / t : d / (d + t - c), flat: t / b - 1 < .01 };
+  }
   // 변동성지수가 없는 시장용: 최근 20거래일 수익률의 표준편차(연율, %)
   function realized(rows, n = 20) {
     const r = rows.map((x, i) => i ? Math.log(x[1] / rows[i - 1][1]) : 0), o = [];
@@ -115,8 +123,8 @@
     const { nw20, ix, on: warn } = warnings(D);
     const above = c >= I.ma[100][n], buy = buyHits(I, n), sell = sellHits(I, n), t = above ? RULES.dip : RULES.panic;
     const trend = [c > I.ma[20][n], c > I.ma[60][n], c > I.ma[100][n], I.ma[20][n] > I.ma[60][n], c > w20[wn]];
-    let uv = 0, tv = 0; for (let i = n - 19; i <= n; i++) { tv += I.v[i]; if (I.c[i] > I.c[i - 1]) uv += I.v[i]; }
-    let pv = 0, vv = 0; for (let i = n - 59; i <= n; i++) { pv += (I.h[i] + I.l[i] + I.c[i]) / 3 * I.v[i]; vv += I.v[i]; }
+    let uv = 0, tv = 0; for (let i = Math.max(1, n - 19); i <= n; i++) { tv += I.v[i]; if (I.c[i] > I.c[i - 1]) uv += I.v[i]; }
+    let pv = 0, vv = 0; for (let i = Math.max(0, n - 59); i <= n; i++) { pv += (I.h[i] + I.l[i] + I.c[i]) / 3 * I.v[i]; vv += I.v[i]; }
     const views = [
       { name: '추세', s: 20 * count(trend), why: `추세 확인 5개 중 ${count(trend)}개 충족` },
       { name: '역추세', s: mean(KEYS.map(k => clip(100 * (RULES.sell[k] - I[k][n]) / (RULES.sell[k] - t[k])))), why: '네 지표가 매수선에 가까울수록 높음' },
@@ -124,13 +132,13 @@
       { name: '시장 환경', s: 100 - 25 * count(warn), why: `시장 경고 4개 중 ${count(warn)}개 켜짐` }];
     for (const v of views) v.tag = v.s >= RULES.buyView ? '매수 우위' : v.s < RULES.avoidView ? '회피' : '대기';
     let fake = false;
-    for (let i = n - 4; i <= n; i++) { const p = Math.max(...I.h.slice(i - 20, i)); if (I.h[i] > p && I.c[i] < p) fake = true; }
+    for (let i = Math.max(20, n - 4); i <= n; i++) { const p = Math.max(...I.h.slice(i - 20, i)); if (I.h[i] > p && I.c[i] < p) fake = true; }
     const nb = count(buy), ns = count(sell), ready = nb === 4 && I.pos20[n] <= RULES.low20;
     const state = ns >= RULES.sellNeed ? 'sell' : ready ? 'buy' : above ? 'dipwait' : 'wait';
-    return { rows, I, n, c, prev: I.c[n - 1], L, above, buy, sell, nb, ns, t, state, warn, nw20, ix, trend, views,
+    return { rows, I, n, c, young: !(I.ma[100][n] > 0), prev: I.c[n - 1], L, above, buy, sell, nb, ns, t, state, warn, nw20, ix, trend, views,
       score: mean(views.map(v => v.s)), w20: w20[wn], w20slope: w20[wn] / w20[wn - 4] - 1, vwap: pv / vv, fake,
       rebound: c / I.l20[n] - 1, volx: I.v[n] / I.v20[n], sig: signals(rows, I), fg: fearGreed(D.ixic, D.vxn) };
   }
-  const api = { RULES, KEYS, indicators, signals, weekly, pivots, levels, warnings, realized, fearGreed, fgName, analyze, sma, rsi };
+  const api = { RULES, KEYS, indicators, signals, weekly, pivots, levels, near, warnings, realized, fearGreed, fgName, analyze, sma, rsi };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof self !== 'undefined' ? self : this);

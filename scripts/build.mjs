@@ -57,8 +57,8 @@ if (!vix) throw new Error('VIX를 세 곳에서 모두 받지 못했습니다: '
 // 3. 없어도 되는 지표
 for (const s of ['^DJI', '^NDX', '^VXD', 'BTC-USD']) try { T[s] = await yahoo(s); } catch (e) { missing.push(s); log.push(e.message); }
 let btc200w = null; try { const w = (await yahoo('BTC-USD', '5y', '1wk')).rows.map(r => r[4]); if (w.length >= 200) btc200w = p4(w.slice(-200).reduce((a, b) => a + b, 0) / 200); } catch (e) { missing.push('BTC 200주선'); }
-// 4. 종목. 세 개까지는 빠져도 '자료 없음'으로 두고 계속합니다.
-const lost = []; for (const s of S) try { T[s] = await yahoo(s); } catch (e) { lost.push(s); log.push(e.message); if (lost.length > 3) throw new Error('종목 시세가 네 개 이상 빠졌습니다: ' + lost.join(', ')); }
+// 4. 종목. 열에 하나까지는 빠져도 '자료 없음'으로 두고 계속합니다.
+const lost = [], most = Math.max(3, Math.floor(S.length / 10)); for (const s of S) try { T[s] = await yahoo(s); } catch (e) { lost.push(s); log.push(e.message); if (lost.length > most) throw new Error(`종목 시세가 ${lost.length}개 빠졌습니다: ` + lost.join(', ')); }
 const have = S.filter(s => T[s]);
 
 // 기준일: 미국 지표와 미국 종목이 모두 가진 마지막 날. 일주일 넘게 멈춘 종목은 따로 알립니다.

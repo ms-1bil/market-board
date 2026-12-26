@@ -34,6 +34,10 @@ eq('말일 넘기기', E.shiftMonths('2020-03-31', 1), '2020-02-29');
 const up = Array.from({ length: 60 }, (_, i) => i + 1); eq('이동평균', C.sma(up, 5).at(-1), 58); eq('계속 오르면 RSI 100', C.rsi(up).at(-1), 100);
 eq('흔들림이 없으면 변동성 0', C.realized(flat(5)).at(-1)[1], 0);
 
+const wave = (n, end) => days.slice(-n).map((d, i) => { const v = i === n - 1 ? end : 100 + 10 * Math.sin(i / 3); return [d, v, v + 1, v - 1, v, 1000]; }), nr = e => C.near(wave(200, e));
+eq('매수가 쪽이 먼저', [nr(92).at < .5, nr(108).at > .5, nr(92).at < nr(100).at], [true, true, true]); { const a = nr(100), z = C.levels(wave(200, 100), C.indicators(wave(200, 100))); eq('기준가는 종목 화면과 같음', [a.buy, a.target], [z.buy1, z.t1]); }
+eq('기록이 짧으면 순서에서 뺌', C.near(wave(20, 100)), null); eq('간격이 좁으면 표시', C.near(days.slice(-200).map((d, i) => { const v = 100 + (i % 2) * .01; return [d, v, v + .01, v - .01, v, 1]; })).flat, true);
+
 // VIX 예비 자료
 const c = cboe('DATE,OPEN,HIGH,LOW,CLOSE\r\n01/02/2020,13.4,13.7,12.4,12.47\r\n01/03/2020,15,16.2,13.1,14.02\r\n01/06/2020,,,,\r\n'); eq('Cboe 읽기', c, [['2020-01-02', 13.4, 13.7, 12.4, 12.47, 0], ['2020-01-03', 15, 16.2, 13.1, 14.02, 0]]);
 eq('FRED 읽기', fred('observation_date,VIXCLS\n2020-01-01,\n2020-01-02,12.47\n2020-01-03,.\n'), [['2020-01-02', 12.47, 12.47, 12.47, 12.47, 0]]);

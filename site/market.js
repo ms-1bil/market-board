@@ -6,8 +6,8 @@ window.Market = (() => {
   const IX = ['^IXIC', '^GSPC', '^DJI', '^NDX', '^KS11', '^KQ11'], FG = [['^IXIC', '나스닥', '^VXN', 'VXN'], ['^GSPC', 'S&P 500', '^VIX', 'VIX'], ['^DJI', '다우', '^VXD', 'VXD'], ['^KS11', '코스피'], ['^KQ11', '코스닥'], ['BTC-USD', '비트코인']];
   const ST = [{ min: 0, name: '평온' }, { min: 20, name: '경계' }, { min: 30, name: '공포' }]; // 규칙 파일이 없을 때 쓰는 일반 구간
   const PER = [[63, '3개월'], [126, '6개월'], [252, '1년'], [0, '3년']];
-  const S = { ix: '^GSPC', per: 126, fg: '^IXIC', q: '' };
-  let D, R, F = {}, geo;
+  const S = { ix: '^GSPC', per: 126, fg: '^IXIC', q: '', ord: 'near', who: 'all' };
+  let D, R, F = {}, geo, held = null; const NR = {}, near = s => s in NR ? NR[s] : (NR[s] = Calc.near(D.px[s].rows));
   const m = s => D.market[s], last = s => { const r = m(s)?.rows; if (!r?.length) return null; const [d, c] = r[r.length - 1], p = r[r.length - 2]?.[1]; return { d, c, p, ch: p ? c / p - 1 : 0 }; };
   const avg = (a, n) => a.length < n ? NaN : a.slice(-n).reduce((s, v) => s + v, 0) / n, year = r => r.slice(-252).map(x => x[1]);
   const spark = r => { const a = r.slice(-60).map(x => x[1]), lo = Math.min(...a), hi = Math.max(...a); return `<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${a.map((v, i) => (i ? 'L' : 'M') + (100 * i / (a.length - 1)).toFixed(1) + ' ' + (24 - 22 * (v - lo) / (hi - lo || 1)).toFixed(1)).join('')}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; };
@@ -78,18 +78,35 @@ window.Market = (() => {
   function trend() {
     $('trend').innerHTML = IX.map(s => { const r = m(s)?.rows; if (!r?.length) return `<tr><td>${esc(m(s)?.n || s)}</td><td colspan="4" style="text-align:right">자료 없음</td></tr>`; const c = r.map(x => x[1]), z = c[c.length - 1], a = [20, 60, 200].map(n => z / avg(c, n) - 1), up = a.filter(v => v > 0).length; return `<tr><td><b>${esc(m(s).n)}</b><small>${up === 3 ? '상승' : up ? '혼조' : '하락'}</small></td><td class="n">${sg(z / Math.max(...c.slice(-252)) - 1, 1)}</td>${a.map(v => `<td class="n ${cls(v)}">${sg(v, 1)}</td>`).join('')}</tr>`; }).join('');
   }
+  const money = (s, v) => D.px[s].cur === 'KRW' ? n0(v) + '원' : '$' + n2(v);
+  function item(s, bar) {
+    const r = D.px[s].rows, z = r[r.length - 1], p = r[r.length - 2], c = z[4] / p[4] - 1, x = near(s), lo = x && Math.min(x.buy, x.c), hi = x && Math.max(x.target, x.c), at = v => 100 * (v - lo) / (hi - lo);
+    const mark = !x || x.flat ? '' : x.c <= x.stop ? '손절가 아래' : x.c <= x.buy ? '매수가 아래' : x.c >= x.target ? '목표가 위' : '';
+    return `<a class="row${bar ? ' near' : ''}" data-q="${esc((R.assets[s].n + ' ' + s).toLowerCase())}" href="#stock-${s.toLowerCase().replace('.', '-')}"><span><b>${esc(R.assets[s].n)}</b><small>${s.endsWith('.KS') ? s.slice(0, 6) : s} · ${md(z[0])}${mark ? ` · ${mark}` : ''}</small></span>${bar ? '' : spark(r.map(x => [x[0], x[4]]))}<span class="num"><b>${money(s, z[4])}</b><small class="${cls(c)}">${ar(c)} ${sg(c)}</small></span>`
+      + (bar ? `<span class="pos" aria-hidden="true"><i style="left:${at(x.buy)}%;right:${100 - at(x.target)}%"></i><u style="left:${at(x.c)}%"></u></span><span class="ends"><span>매수가 ${money(s, x.buy)} (${sg(x.buy / x.c - 1, 1)})</span><span>목표가 ${money(s, x.target)} (${sg(x.target / x.c - 1, 1)})</span></span>` : '') + '</a>';
+  }
   function stocks() {
-    const N = R.ui?.g, G = [...(N ? Object.entries(N) : []), ['', N ? '그 밖의 미국 종목' : '미국 종목'], ['kr', '한국 상장']], of = s => s.endsWith('.KS') ? 'kr' : G.some(g => g[0] === R.assets[s].g) ? R.assets[s].g : '';
-    $('stocks').innerHTML = G.map(([g, t]) => { const l = Object.keys(D.px).filter(s => of(s) === g); return l.length ? `<h3>${t}</h3><div class="rows list">` + l.map(s => { const r = D.px[s].rows, [z, p] = [r[r.length - 1], r[r.length - 2]], c = z[4] / p[4] - 1, k = D.px[s].cur === 'KRW'; return `<a class="row" data-q="${esc((R.assets[s].n + ' ' + s).toLowerCase())}" href="#stock-${s.toLowerCase().replace('.', '-')}"><span><b>${esc(R.assets[s].n)}</b><small>${s.endsWith('.KS') ? s.slice(0, 6) : s} · ${md(z[0])}</small></span>${spark(r.map(x => [x[0], x[4]]))}<span class="num"><b>${k ? n0(z[4]) + '원' : '$' + n2(z[4])}</b><small class="${cls(c)}">${ar(c)} ${sg(c)}</small></span></a>`; }).join('') + '</div>' : ''; }).join('');
+    const N = R.ui?.g, all = Object.keys(D.px), two = held && all.some(s => !held.has(s)), who = two ? S.who : 'all', L = all.filter(s => who === 'all' || held.has(s) === (who === 'held')), out = (t, sub, l, bar) => l.length ? `<h3>${t}</h3>${sub ? `<p class="small">${sub}</p>` : ''}<div class="rows list">${l.map(s => item(s, bar)).join('')}</div>` : '';
+    const btn = (k, v, t) => `<button type="button" id="${k}-${v}" data-v="${v}" aria-pressed="${S[k] === v}">${t}</button>`;
+    $('ord').innerHTML = btn('ord', 'near', '매수가에 가까운 순') + btn('ord', 'group', '묶음별');
+    $('who').hidden = !two; $('who').innerHTML = two ? btn('who', 'all', `전체 ${all.length}`) + btn('who', 'held', `보유 ${all.filter(s => held.has(s)).length}`) + btn('who', 'cand', `후보 ${all.filter(s => !held.has(s)).length}`) : '';
+    $('ord-n').hidden = S.ord !== 'near';
+    if (S.ord === 'near') {
+      const ok = L.filter(s => near(s) && !near(s).flat).sort((a, b) => near(a).at - near(b).at), up = ok.filter(s => near(s).at < .5), dn = ok.filter(s => near(s).at >= .5), no = L.filter(s => !ok.includes(s));
+      $('stocks').innerHTML = out(`매수가에 더 가까운 종목 ${up.length}개`, '', up, 1) + out(`목표가에 더 가까운 종목 ${dn.length}개`, '', dn, 1) + out('순서에서 뺀 종목', '매수가와 목표가의 간격이 1%도 안 되거나 시세 기록이 짧아요.', no) || '<p class="small" style="margin-top:14px">여기에 넣을 종목이 없어요.</p>'; return;
+    }
+    const G = [...(N ? Object.entries(N) : []), ['', N ? '그 밖의 미국 종목' : '미국 종목'], ['cand', '후보 종목'], ['kr', '한국 상장']], of = s => held && !held.has(s) ? 'cand' : s.endsWith('.KS') ? 'kr' : G.some(g => g[0] === R.assets[s].g) ? R.assets[s].g : '';
+    $('stocks').innerHTML = G.map(([g, t]) => out(t, '', L.filter(s => of(s) === g))).join('') || '<p class="small" style="margin-top:14px">여기에 넣을 종목이 없어요.</p>';
   }
   function find() {
     const q = S.q.trim().toLowerCase(); let n = 0;
-    for (const l of $('stocks').querySelectorAll('.list')) { let k = 0; for (const a of l.children) { a.hidden = !a.dataset.q.includes(q); k += !a.hidden; } l.hidden = l.previousElementSibling.hidden = !k; n += k; }
+    for (const l of $('stocks').querySelectorAll('.list')) { let k = 0; for (const a of l.children) { a.hidden = !a.dataset.q.includes(q); k += !a.hidden; } l.hidden = !k; for (let e = l.previousElementSibling; e && !e.classList.contains('list'); e = e.previousElementSibling) e.hidden = !k; n += k; }
     $('find-n').textContent = !q ? '' : n ? `${n}개를 찾았어요` : '이 목록에는 없는 종목이에요.';
   }
   function wire() {
     $('find').value = S.q; $('find').addEventListener('input', e => { S.q = e.target.value; find(); Market.onchange?.(); }); find();
     const keep = () => Market.onchange?.();
+    for (const k of ['ord', 'who']) $(k).onclick = e => { const b = e.target.closest('button'); if (!b) return; S[k] = b.dataset.v; const id = b.id; stocks(); find(); $(id).focus(); keep(); };
     $('ix').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.ix = b.dataset.s; const id = b.id; tiles(); big(); $(id).focus(); keep(); };
     $('mper').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.per = +b.dataset.v; tiles(); big(); $('mp-' + S.per).focus(); keep(); };
     $('fgt').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.fg = b.dataset.s; const id = b.id; mood(); $(id).focus(); keep(); };
@@ -99,5 +116,6 @@ window.Market = (() => {
     c.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || !geo) return; e.preventDefault(); read(Math.max(geo.a, Math.min(geo.N - 1, (geo.cur ?? geo.N - 1) + d))); });
   }
   function init(d, r, st) { D = d; R = r; for (const k in S) if (st?.[k] != null) S[k] = st[k]; if (!IX.includes(S.ix)) S.ix = '^GSPC'; if (!FG.some(f => f[0] === S.fg)) S.fg = '^IXIC'; head(); tiles(); env(); warn(); mood(); trend(); stocks(); wire(); const mo = new ResizeObserver(big); mo.observe($('mchart')); big(); }
-  return { init, list: r => { R = r; head(); env(); stocks(); find(); }, state: () => ({ ...S }) };
+  const same = (a, b) => a === b || (a && b && a.size === b.size && [...a].every(s => b.has(s)));
+  return { init, own: h => { if (same(h, held)) return; held = h; stocks(); find(); }, list: r => { R = r; head(); env(); stocks(); find(); }, state: () => ({ ...S }) };
 })();

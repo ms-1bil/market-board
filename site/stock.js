@@ -2,8 +2,8 @@
 window.Stock=(()=>{
 
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const f2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),usd=v=>kr?Math.round(v).toLocaleString('en-US')+'원':'$'+f2(v),fp=v=>kr?Math.round(v).toLocaleString('en-US'):f2(v),f1=v=>v.toFixed(1).replace('-0.0','0.0');
-const pct=(v,d=1)=>{const t=(v*100).toFixed(d);return(v>0&&+t!==0?'+':'')+(+t===0?(0).toFixed(d):t)+'%'},cls=v=>v>0?'up':v<0?'dn':'';
+const f2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),usd=v=>v!==v?'없음':kr?Math.round(v).toLocaleString('en-US')+'원':'$'+f2(v),fp=v=>kr?Math.round(v).toLocaleString('en-US'):f2(v),f1=v=>v.toFixed(1).replace('-0.0','0.0');
+const pct=(v,d=1)=>{if(v!==v)return'없음';const t=(v*100).toFixed(d);return(v>0&&+t!==0?'+':'')+(+t===0?(0).toFixed(d):t)+'%'},cls=v=>v>0?'up':v<0?'dn':'';
 const md=s=>+s.slice(5,7)+'/'+ +s.slice(8,10),ymd=s=>s.slice(2).replace(/-/g,'.');
 const S={tf:'d',per:120,off:0,ma:1,bb:1,sig:1,lv:1,tr:1,log:1,cur:null,acct:'10000',risk:'1',tab:'chart'};
 let D,RU,A,W,sym='GOOGL',kr=false;
@@ -14,14 +14,16 @@ function text(){
   $('lead').textContent={wait:`100일선 ${usd(m100)} 아래라 하락 추세로 봐요. 매수 조건은 4개 중 ${A.nb}개 맞았고, 1차 매수가 ${usd(L.buy1)}까지 ${f1(Math.abs(gap*100))}% 남았어요.`,
     dipwait:`100일선 ${usd(m100)} 위예요. 눌림 조건은 4개 중 ${A.nb}개 맞았고, 1차 매수가는 ${usd(L.buy1)}예요.`,
     buy:`네 지표가 동시에 매수선에 닿았어요. 1차 매수가는 ${usd(L.buy1)}, 손절가는 ${usd(L.stop)}예요.`,sell:`매도 조건 4개 중 ${A.ns}개가 맞았어요. 1차 목표는 ${usd(L.t1)}예요.`}[A.state];
+  if(A.young){$('title').textContent='아직 판단할 기록이 짧아요';$('lead').textContent=`시세가 ${n+1}거래일치뿐이라 100일선이 없어요. 아래 기준가는 짧은 기록으로 계산한 참고값이에요.`}
   $('px').textContent=usd(A.c);$('chg').textContent=`${A.c>=A.prev?'▲':'▼'} ${fp(Math.abs(A.c-A.prev))} (${pct(ch,2)})`;
   $('late').textContent=D.live[sym]?`${md(D.live[sym].date)} ${D.live[sym].time}(현지 시각) 마지막 체결가는 ${usd(D.live[sym].price)}예요. 확정된 일봉 종가가 아직 없어 계산에는 넣지 않았어요.`:'';
   $('rr').textContent=`손익비는 분할 매수 때 1:${f1(L.rr)}, 종가에 바로 사면 1:${f1(L.rrNow)}이에요.`;
   $('ch-t').textContent=A.above?'100일선 위에 있어요':'가격이 60일선과 100일선 아래예요';
   if(!A.above&&A.c>I.ma[60][n])$('ch-t').textContent='가격이 100일선 아래예요';
-  $('ch-s').textContent=`20일 저점보다 ${f1(A.rebound*100)}% 올랐고, 100일선까지는 ${f1(Math.abs(m100/A.c-1)*100)}% ${A.above?'여유가 있어요':'남았어요'}. 차트를 누르면 그날 값이 보여요.`;
+  if(A.young)$('ch-t').textContent='100일선이 아직 없어요';
+  $('ch-s').textContent=A.young?`20일 저점보다 ${f1(A.rebound*100)}% 올랐어요. 차트를 누르면 그날 값이 보여요.`:`20일 저점보다 ${f1(A.rebound*100)}% 올랐고, 100일선까지는 ${f1(Math.abs(m100/A.c-1)*100)}% ${A.above?'여유가 있어요':'남았어요'}. 차트를 누르면 그날 값이 보여요.`;
   $('ru-t').textContent=`매수 조건 ${A.nb}/4, 매도 조건 ${A.ns}/4`;
-  $('ru-s').textContent=`${A.above?'100일선 위라 눌림':'100일선 아래라 패닉'} 기준을 써요. 매수는 4개 모두, 매도는 3개 이상이 필요해요.`;
+  $('ru-s').textContent=`${A.young?'100일선이 없어 더 엄격한 패닉':A.above?'100일선 위라 눌림':'100일선 아래라 패닉'} 기준을 써요. 매수는 4개 모두, 매도는 3개 이상이 필요해요.`;
   const nm={b:'볼린저 %B',k:'스토캐스틱 %K(14)',cci:'CCI(20)',rsi:'RSI(14)'};
   $('cond').innerHTML=Calc.KEYS.map((k,i)=>{const v=I[k][n],lo=A.t[k],hi=Calc.RULES.sell[k],p=Math.max(0,Math.min(100,100*(v-lo)/(hi-lo)));
     return`<div class="row"><div class="top"><b>${nm[k]}</b><span class="num">${f1(v)}</span></div><div class="bar"><u style="left:${p}%"></u></div><div class="ends"><span>매수 ${lo} 이하${A.buy[i]?' · 충족':''}</span><span>매도 ${hi} 이상${A.sell[i]?' · 충족':''}</span></div></div>`}).join('');
@@ -34,14 +36,14 @@ function text(){
   $('views').innerHTML=A.views.map(v=>`<div class="row"><div class="top"><span><b>${v.name}</b> <span class="tag">${v.tag}</span></span><span class="num">${Math.round(v.s)}</span></div><div class="bar"><i style="width:${v.s}%"></i></div><span class="small">${v.why}</span></div>`).join('');
   const sg=[...A.sig].reverse(),B=A.sig.filter(s=>s.side==='buy'&&s.after!==null),C=A.sig.filter(s=>s.side==='sell'&&s.after!==null);
   $('sg-t').textContent=`매수 신호 ${B.length}번 중 ${B.filter(s=>s.after>0).length}번만 올랐어요`;if(B.every(s=>s.after>0))$('sg-t').textContent=`지난 매수 신호 ${B.length}번`;
-  $('sg-s').textContent=`${A.rows[99][0]}부터 같은 규칙을 적용하고 20거래일 뒤 종가와 비교했어요. 매도 신호는 ${C.length}번 중 ${C.filter(s=>s.after<0).length}번 내렸어요. 횟수가 적어 규칙의 성능을 말하기는 어려워요.`;
+  $('sg-s').textContent=A.young?'100거래일이 쌓이면 지난 신호를 세기 시작해요.':`${A.rows[99][0]}부터 같은 규칙을 적용하고 20거래일 뒤 종가와 비교했어요. 매도 신호는 ${C.length}번 중 ${C.filter(s=>s.after<0).length}번 내렸어요. 횟수가 적어 규칙의 성능을 말하기는 어려워요.`;
   const tr=s=>`<tr><td class="num">${ymd(s.date)}</td><td style="text-align:right">${s.side==='buy'?'매수':'매도'}(${s.kind})</td><td class="n">${usd(s.price)}</td><td class="n ${cls(s.after)}">${s.after===null?'아직':pct(s.after)}</td></tr>`;
   $('sg').innerHTML=sg.slice(0,6).map(tr).join('');$('sg2').innerHTML=sg.slice(6).map(tr).join('');
   $('src').textContent=`Yahoo Finance 일봉 ${A.rows.length}거래일(${A.rows[0][0]}~${A.rows[A.n][0]})을 썼어요. 새 종가는 하루에 한 번 들어와요.`;
 }
 function spread(a,g,lo,hi){a.sort((p,q)=>p.y-q.y);a.forEach((p,i)=>p.t=Math.max(p.y,i?a[i-1].t+g:lo));for(let i=a.length-1,m=hi;i>=0;i--){a[i].t=Math.min(a[i].t,m);m=a[i].t-g}return a}
 function ladder(){
-  const s=$('ladder'),w=s.clientWidth;if(!w)return;const h=330,L=A.L,n=A.n,v=[['100일선',A.I.ma[100][n],1],['2차 목표',L.t2],['1차 목표',L.t1],['종가',A.c,2],['1차 매수',L.buy1],['2차 매수',L.buy2],['손절',L.stop]];
+  const s=$('ladder'),w=s.clientWidth;if(!w)return;const h=330,L=A.L,n=A.n,v=[...(A.young?[]:[['100일선',A.I.ma[100][n],1]]),['2차 목표',L.t2],['1차 목표',L.t1],['종가',A.c,2],['1차 매수',L.buy1],['2차 매수',L.buy2],['손절',L.stop]];
   const hi=Math.max(...v.map(r=>r[1])),lo=Math.min(...v.map(r=>r[1])),y=p=>16+(h-32)*(hi-p)/(hi-lo),x=16;
   const a=spread(v.map(r=>({n:r[0],p:r[1],k:r[2]||0,y:y(r[1])})),27,16,h-16);
   s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.style.height=h+'px';
@@ -97,7 +99,7 @@ function size(){
   if(!(ac>0)||!(rk>0)||rk>100){$('size').innerHTML='';$('size-n').textContent='투자금은 0보다 크게, 허용 손실은 0~100 사이로 적어 주세요.';return}
   const cap=A.above?.8:.3,want=rk/100/L.risk,p=Math.min(cap,want),amt=ac*p,s1=Math.floor(amt*5/8/L.buy1),s2=Math.floor(amt*3/8/L.buy2),loss=s1*(L.buy1-L.stop)+s2*(L.buy2-L.stop);
   $('size').innerHTML=[['최대 비중',f1(p*100)+'%'],['손절 때 손실',usd(loss)],['1차 매수',s1.toLocaleString('en-US')+'주'],['2차 매수',s2.toLocaleString('en-US')+'주']].map(r=>`<div><small>${r[0]}</small><span class="num">${r[1]}</span></div>`).join('');
-  $('size-n').textContent=`${want>cap?`계산값 ${f1(want*100)}%가 상한을 넘어 ${cap*100}%로 줄였어요.`:`${A.above?'100일선 위':'하락 추세'} 상한은 ${cap*100}%예요.`} 수수료, 세금, 손절가 아래로 갑자기 떨어지는 경우는 넣지 않았어요. 입력값은 저장하지 않아요.`;
+  $('size-n').textContent=`${want>cap?`계산값 ${f1(want*100)}%가 상한을 넘어 ${cap*100}%로 줄였어요.`:`${A.young?'기록이 짧은 종목':A.above?'100일선 위':'하락 추세'} 상한은 ${cap*100}%예요.`} 수수료, 세금, 손절가 아래로 갑자기 떨어지는 경우는 넣지 않았어요. 입력값은 저장하지 않아요.`;
 }
 for(const i of['acct','risk'])$(i).addEventListener('input',()=>{size();keep()});
 const keep=()=>Stock.onchange?.();
