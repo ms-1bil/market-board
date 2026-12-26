@@ -82,7 +82,7 @@ window.Market = (() => {
   function item(s, bar) {
     const r = D.px[s].rows, z = r[r.length - 1], p = r[r.length - 2], c = z[4] / p[4] - 1, x = near(s), lo = x && Math.min(x.buy, x.c), hi = x && Math.max(x.target, x.c), at = v => 100 * (v - lo) / (hi - lo);
     const mark = !x || x.flat ? '' : x.c <= x.stop ? '손절가 아래' : x.c <= x.buy ? '매수가 아래' : x.c >= x.target ? '목표가 위' : '';
-    return `<a class="row${bar ? ' near' : ''}" data-q="${esc((R.assets[s].n + ' ' + s).toLowerCase())}" href="#stock-${s.toLowerCase().replace('.', '-')}"><span><b>${esc(R.assets[s].n)}</b><small>${s.endsWith('.KS') ? s.slice(0, 6) : s} · ${md(z[0])}${mark ? ` · ${mark}` : ''}</small></span>${bar ? '' : spark(r.map(x => [x[0], x[4]]))}<span class="num"><b>${money(s, z[4])}</b><small class="${cls(c)}">${ar(c)} ${sg(c)}</small></span>`
+    return `<a class="row${bar ? ' near' : ''}" data-q="${esc((R.assets[s].n + ' ' + s).toLowerCase())}" href="#stock-${s.toLowerCase().replace('.', '-')}"><span><b>${esc(R.assets[s].n)}</b><small>${s.replace(/\.K[SQ]$/, '')} · ${md(z[0])}${mark ? ` · ${mark}` : ''}</small></span>${bar ? '' : spark(r.map(x => [x[0], x[4]]))}<span class="num"><b>${money(s, z[4])}</b><small class="${cls(c)}">${ar(c)} ${sg(c)}</small></span>`
       + (bar ? `<span class="pos" aria-hidden="true"><i style="left:${at(x.buy)}%;right:${100 - at(x.target)}%"></i><u style="left:${at(x.c)}%"></u></span><span class="ends"><span>매수가 ${money(s, x.buy)} (${sg(x.buy / x.c - 1, 1)})</span><span>목표가 ${money(s, x.target)} (${sg(x.target / x.c - 1, 1)})</span></span>` : '') + '</a>';
   }
   function stocks() {
@@ -93,7 +93,7 @@ window.Market = (() => {
       const ok = all.filter(s => near(s) && !near(s).flat).sort((a, b) => near(a).at - near(b).at), up = ok.filter(s => near(s).at < .5), dn = ok.filter(s => near(s).at >= .5), no = all.filter(s => !ok.includes(s));
       $('stocks').innerHTML = out(`매수가에 더 가까운 종목 ${up.length}개`, '', up, 1) + out(`목표가에 더 가까운 종목 ${dn.length}개`, '', dn, 1) + out('순서에서 뺀 종목', '매수가와 목표가의 간격이 1%도 안 되거나 시세 기록이 짧아요.', no); return;
     }
-    const kr = s => s.endsWith('.KS'); $('stocks').innerHTML = out('미국 종목', '', all.filter(s => !kr(s))) + out('한국 상장', '', all.filter(kr));
+    const kr = s => /\.K[SQ]$/.test(s); $('stocks').innerHTML = out('미국 종목', '', all.filter(s => !kr(s))) + out('한국 상장', '', all.filter(kr));
   }
   function find() {
     const q = S.q.trim().toLowerCase(); let n = 0;

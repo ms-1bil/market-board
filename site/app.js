@@ -16,7 +16,7 @@ async function start() {
   try { old(); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ }
   let S, D; try { [S, D] = await Promise.all(['symbols.json', 'data.json'].map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw 0; return r.json(); })); } catch (e) { say('m-title', '자료를 불러오지 못했어요'); say('m-lead', '잠시 뒤 페이지를 새로 열어 주세요.'); return; }
   const R = { assets: Object.fromEntries(S.map(x => [x.s, { n: x.n }])) };
-  Stock.init(D, R); Market.init(D, R); addEventListener('hashchange', route); route();
+  Stock.init(D, R); Market.init(D, R); Edit.init(S); addEventListener('hashchange', route); route();
 }
 start();
 }

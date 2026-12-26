@@ -8,19 +8,24 @@ on:
   workflow_dispatch:   # Actions 화면의 Run workflow 버튼
   push:
     branches: [main]
+  issues:              # 화면의 '종목 넣고 빼기'로 남긴 요청
+    types: [opened, reopened]
 
 permissions:
   contents: write
   pages: write
   id-token: write
   actions: write
+  issues: write
 
 concurrency:
-  group: board
+  group: ${{ github.event_name == 'issues' && github.event.issue.user.login != github.repository_owner && 'skip' || 'board' }}
   cancel-in-progress: false
 
 jobs:
   update:
+    # 요청은 저장소 주인이 남긴 것만 받습니다.
+    if: github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, '종목 바꾸기'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:
@@ -28,6 +33,14 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main          # 줄 서 있던 동안 바뀐 목록까지 읽습니다
+      - name: 종목 바꾸기 요청 읽기
+        id: edit
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/edit.mjs
       - name: 시세 받기
         run: node scripts/build.mjs
       - name: 계산 시험
@@ -44,11 +57,17 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: 갱신 날짜 적기
         run: |
-          git add status.json
+          git add status.json site/symbols.json
           git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "갱신 $(date -u +%F)"
           git pull --rebase origin main
           git push origin HEAD:main
+      - name: 요청에 답하기
+        if: always() && steps.edit.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/edit.mjs --reply ${{ job.status }}
       - name: 예약이 꺼지지 않게 하기
         if: always()
         continue-on-error: true

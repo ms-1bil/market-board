@@ -65,7 +65,7 @@ const old = new Date(Date.parse(want) - 7 * 864e5).toISOString().slice(0, 10), u
 const base = ['^GSPC', '^IXIC', '^TNX', '^VXN', '^VIX', ...us.filter(s => last(s) >= old)], asOf = base.map(last).sort()[0];
 for (const s of us) if (last(s) < old) notes.push(`${s} 마지막 종가 ${last(s)}`);
 // 미국 자료는 기준일로 맞추고, 한국 종목은 저마다의 마지막 종가까지 둡니다.
-const cut = s => T[s].cur === 'KRW' && s.endsWith('.KS') ? T[s].rows : T[s].rows.filter(r => r[0] <= asOf), cl = s => cut(s).map(r => [r[0], r[4]]);
+const cut = s => T[s].cur === 'KRW' && /\.K[SQ]$/.test(s) ? T[s].rows : T[s].rows.filter(r => r[0] <= asOf), cl = s => cut(s).map(r => [r[0], r[4]]);
 for (const s of base) if (cut(s).at(-1)?.[0] !== asOf) throw new Error(`${s}: ${asOf} 종가가 없습니다`);
 const px = {};
 for (const s of have) {

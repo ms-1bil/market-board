@@ -1,5 +1,6 @@
 // 지어낸 가격으로 계산식을 시험합니다.
 import { createRequire } from 'node:module';
+import { apply, judge, norm, parse } from '../scripts/edit.mjs';
 import { cboe, fred, extend } from '../scripts/vix.mjs';
 const q = createRequire(import.meta.url), C = q('../site/calc.js');
 let bad = 0; const eq = (n, a, b, t = 1e-6) => { const ok = typeof b === 'number' ? Math.abs(a - b) <= t : JSON.stringify(a) === JSON.stringify(b); if (!ok) { bad++; console.log('FAIL', n, JSON.stringify(a), '≠', JSON.stringify(b)); } else console.log('  ok', n); };
@@ -23,4 +24,12 @@ throws('다른 형식은 거절', () => cboe('<html>')); throws('다른 형식�
 const full = days.map((d, i) => [d, 10 + i % 7, 10 + i % 7, 10 + i % 7, 10 + i % 7, 0]), short = full.slice(0, -1), z = extend(short, full, days.at(-1), days[0]);
 eq('빠진 하루 잇기', [z.rows.length, z.from], [full.length, days.at(-1)]); eq('새 값이 없으면 그대로', extend(full, full, days.at(-1), days[0]).from, null);
 eq('Yahoo가 통째로 없을 때', extend([], full, days.at(-1), days[0]).from, days[0]); throws('값이 다르면 쓰지 않음', () => extend(short, full.map(r => [r[0], 1, 1, 1, r[4] + 1, 0]), days.at(-1), days[0]));
+// 종목 넣고 빼기
+eq('티커 모양', ['brk.b', '005380.KS', '0091p0', 'nvda', '../x', 'A;rm', ''].map(norm), ['BRK-B', '005380', '0091P0', 'NVDA', null, null, null]);
+eq('요청 읽기', parse('안내\r\n넣기: amd\n넣기: 005380 현대차 <b>\n빼기: AAA\n빼기: $(id)').map(r => [r.add, r.s, r.n]), [[true, 'AMD', ''], [true, '005380', '현대차 b'], [false, 'AAA', ''], [false, null, '']]);
+const L4 = ['AAA', 'BBB', 'CCC', '111111.KS'].map(s => ({ s, n: s })), look = async s => { if (s === 'ZZZ') throw new Error('시세를 찾지 못했어요'); return { s: /^\d/.test(s) ? s + '.KQ' : s, name: 'Some "Name"' }; };
+const e1 = await apply(L4, parse('넣기: ABC\n넣기: 222222 이름\n넣기: ZZZ\n넣기: AAA\n빼기: 111111\n빼기: QQQ'), look); eq('넣고 빼기', e1.list.map(x => x.s + '=' + x.n), ['AAA=AAA', 'ABC=Some Name', 'BBB=BBB', 'CCC=CCC', '222222.KQ=이름']);
+eq('이유 적기', e1.say.length, 6); eq('바뀐 게 없으면 표시', (await apply(L4, parse('빼기: QQQ'), look)).changed, false); eq('세 개는 남김', (await apply(L4, parse('빼기: AAA\n빼기: BBB'), look)).list.length, 3);
+const J = (o, n = 30) => { const t = Array.from({ length: n }, (_, i) => Date.UTC(2020, 0, 1 + i, 15) / 1000); return { chart: { result: [{ meta: { symbol: 'X', currency: 'USD', instrumentType: 'EQUITY', exchangeTimezoneName: 'America/New_York', shortName: 'X Inc', ...o }, timestamp: t, indicators: { quote: [{ open: t.map(() => 1), close: t.map(() => 1) }] } }] } }; };
+eq('쓸 수 있는 종목', judge(J({}), '2020-01-30'), { s: 'X', name: 'X Inc' }); for (const [n, j, d] of [['시세가 짧으면 거절', J({}, 10), ''], ['멈춘 종목은 거절', J({}), '2020-02-03'], ['코인은 거절', J({ instrumentType: 'CRYPTOCURRENCY' }), ''], ['다른 나라는 거절', J({ currency: 'JPY' }), ''], ['없는 종목은 거절', {}, '']]) throws(n, () => judge(j, d));
 console.log(bad ? `실패 ${bad}건` : '모두 통과'); process.exit(bad ? 1 : 0);

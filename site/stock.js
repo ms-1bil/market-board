@@ -98,13 +98,13 @@ const keep=()=>Stock.onchange?.();
 function tab(){for(const b of $('st-tabs').children)b.setAttribute('aria-pressed',b.dataset.v===S.tab);for(const x of document.querySelectorAll('#v-stock [data-tab]'))x.hidden=x.dataset.tab!==S.tab;chart()}
 $('st-tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.v;tab();keep()};
 function show(s){
-  s=s.replace(/-KS$/,'.KS');if(!D.px[s]||D.px[s].rows[0].length<6)s='GOOGL';kr=D.px[s].cur==='KRW';$('kr-note').hidden=!kr;if(s!==sym){S.off=0;S.cur=null}sym=s;$('pick').value=s;
+  s=s.replace(/-(K[SQ])$/,'.$1');if(!D.px[s]||D.px[s].rows[0].length<6)s=Object.keys(D.px).find(k=>D.px[k].rows[0].length>5);kr=D.px[s].cur==='KRW';$('kr-note').hidden=!kr;if(s!==sym){S.off=0;S.cur=null}sym=s;$('pick').value=s;
   A=Calc.analyze({asOf:D.asOf,stock:{symbol:s,rows:D.px[s].rows},ixic:D.ixic,vxn:D.vxn,macro:D.macro});const wr=Calc.weekly(A.rows);W={rows:wr,I:Calc.indicators(wr),sig:[]};
   text();controls();ladder();tab();
 }
 function init(d,rules,state){
   D=d;RU=rules;for(const k in state||{})if(k in S&&k!=='cur')S[k]=state[k];
-  $('pick').innerHTML=Object.keys(D.px).map(s=>`<option value="${s}">${esc(RU.assets[s].n)} (${s.replace('.KS','')})</option>`).join('');
+  $('pick').innerHTML=Object.keys(D.px).map(s=>`<option value="${s}">${esc(RU.assets[s].n)} (${s.replace(/\.K[SQ]$/,'')})</option>`).join('');
   $('pick').onchange=()=>{location.hash='stock-'+$('pick').value.toLowerCase().replace('.','-')};
   const ro=new ResizeObserver(()=>{if(A){ladder();chart()}});ro.observe($('chart'));ro.observe($('ladder'));
 }
