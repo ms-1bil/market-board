@@ -23,7 +23,7 @@ async function download(url, file) {
 }
 async function yahoo(sym, range = '3y', interval = '1d') {
   try {
-    const f = await download(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}&events=split`, encodeURIComponent(sym) + (interval === '1d' ? '' : '-' + interval) + '.json');
+    const f = await download(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}`, encodeURIComponent(sym) + (interval === '1d' ? '' : '-' + interval) + '.json');
     const r = JSON.parse(readFileSync(f)).chart.result[0], q = r.indicators.quote[0], m = r.meta, tz = m.exchangeTimezoneName;
     const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz }), day = t => fmt.format(new Date(t * 1000));
     // 종가가 비어 있는 날은 버립니다. 채워 넣지 않습니다.
@@ -33,8 +33,7 @@ async function yahoo(sym, range = '3y', interval = '1d') {
     const end = m.currentTradingPeriod?.regular?.end; if (end && rows.length && rows.at(-1)[0] === day(end) && statSync(f).mtimeMs / 1000 < end + 900) rows.pop();
     if (rows.length < 2) throw new Error('자료가 비어 있음');
     const time = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(new Date(m.regularMarketTime * 1000));
-    const splits = Object.values(r.events?.splits || {}).map(s => ({ d: day(s.date), n: s.numerator / s.denominator }));
-    return { rows, cur: m.currency, live: { price: m.regularMarketPrice, date: day(m.regularMarketTime), time }, splits };
+    return { rows, cur: m.currency, live: { price: m.regularMarketPrice, date: day(m.regularMarketTime), time } };
   } catch (e) { throw new Error(`Yahoo ${sym}: ${e.message}`); }
 }
 
@@ -49,7 +48,7 @@ if (!vix || vix.rows.at(-1)[0] < want) for (const [name, url, file, read] of [
   ['FRED', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS', 'fred.csv', fred]]) {
   try {
     const add = extend(vix?.rows || [], read(readFileSync(await download(url, file), 'utf8')), want, T['^GSPC'].rows[0][0]);
-    if (add.from) { vix = { cur: 'USD', live: { date: '' }, splits: [], ...(vix || {}), rows: add.rows }; vsrc = { name, from: add.from }; }
+    if (add.from) { vix = { cur: 'USD', live: { date: '' }, ...(vix || {}), rows: add.rows }; vsrc = { name, from: add.from }; }
     if (vix && vix.rows.at(-1)[0] >= want) break;
   } catch (e) { log.push(`${name}: ${e.message}`); }
 }
@@ -65,19 +64,19 @@ const have = S.filter(s => T[s]);
 const old = new Date(Date.parse(want) - 7 * 864e5).toISOString().slice(0, 10), us = have.filter(s => T[s].cur === 'USD'), notes = [];
 const base = ['^GSPC', '^IXIC', '^TNX', '^VXN', '^VIX', ...us.filter(s => last(s) >= old)], asOf = base.map(last).sort()[0];
 for (const s of us) if (last(s) < old) notes.push(`${s} 마지막 종가 ${last(s)}`);
-const cut = s => T[s].rows.filter(r => r[0] <= asOf), cl = s => cut(s).map(r => [r[0], r[4]]);
+// 미국 자료는 기준일로 맞추고, 한국 종목은 저마다의 마지막 종가까지 둡니다.
+const cut = s => T[s].cur === 'KRW' && s.endsWith('.KS') ? T[s].rows : T[s].rows.filter(r => r[0] <= asOf), cl = s => cut(s).map(r => [r[0], r[4]]);
 for (const s of base) if (cut(s).at(-1)?.[0] !== asOf) throw new Error(`${s}: ${asOf} 종가가 없습니다`);
-const from = new Date(Date.parse(asOf) - 120 * 864e5).toISOString().slice(0, 10), px = {}, splits = [];
+const px = {};
 for (const s of have) {
   const r = cut(s); px[s] = { cur: T[s].cur, rows: r };
-  for (const x of T[s].splits) if (x.d >= from) splits.push({ sym: s, ...x });
   const z = r.slice(-2); if (Math.abs(z[1][4] / z[0][4] - 1) > .25) notes.push(`${s} 하루 ${((z[1][4] / z[0][4] - 1) * 100).toFixed(1)}%: 분할이나 자료 오류인지 확인`);
 }
 const two = s => { const r = cut(s); return { date: r.at(-1)[0], close: r.at(-1)[4], prev: r.at(-2)[4] }; };
-const live = {}; for (const s of [...have, '^VIX']) if (T[s].live.date > asOf) live[s] = T[s].live;
+const live = {}; for (const s of [...have, '^VIX']) if (T[s].live.date > cut(s).at(-1)[0]) live[s] = T[s].live;
 const NM = { '^GSPC': 'S&P 500', '^IXIC': '나스닥 종합', '^DJI': '다우존스', '^NDX': '나스닥 100', '^KS11': '코스피', '^KQ11': '코스닥', '^VIX': 'VIX', '^VXN': 'VXN', '^VXD': 'VXD', '^TNX': '미국 10년물', 'DX-Y.NYB': '달러인덱스', 'KRW=X': '원/달러', 'BTC-USD': '비트코인' };
 // 시장 지표는 기준일로 자르지 않고 저마다의 마지막 종가까지 둡니다.
 const market = Object.fromEntries(Object.entries(NM).map(([s, n]) => [s, { n, rows: (T[s]?.rows || []).map(r => [r[0], r[4]]) }]));
-const D = { asOf, built: new Date().toISOString(), sources: { vix: vsrc }, missing, lost, notes, splits, live, market, btc200w, px, vix: cl('^VIX'), tnx: cl('^TNX'), spx: cl('^GSPC'), kospi: cut('^KS11').slice(-300), krw: cl('KRW=X').slice(-120), ixic: cl('^IXIC'), vxn: cl('^VXN'), macro: { vix: two('^VIX'), dxy: two('DX-Y.NYB'), tnx: two('^TNX') } };
+const D = { asOf, built: new Date().toISOString(), sources: { vix: vsrc }, missing, lost, notes, live, market, btc200w, px, ixic: cl('^IXIC'), vxn: cl('^VXN'), macro: { vix: two('^VIX'), dxy: two('DX-Y.NYB'), tnx: two('^TNX') } };
 writeFileSync(join(root, 'site/data.json'), JSON.stringify(D).replace(/\],\[/g, '],\n['));
 console.log(JSON.stringify({ asOf, kr: market['^KS11'].rows.at(-1)[0], vix: vsrc, missing, lost, notes, log }, null, 1));

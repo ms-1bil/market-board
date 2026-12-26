@@ -5,7 +5,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const f2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),usd=v=>v!==v?'없음':kr?Math.round(v).toLocaleString('en-US')+'원':'$'+f2(v),fp=v=>kr?Math.round(v).toLocaleString('en-US'):f2(v),f1=v=>v.toFixed(1).replace('-0.0','0.0');
 const pct=(v,d=1)=>{if(v!==v)return'없음';const t=(v*100).toFixed(d);return(v>0&&+t!==0?'+':'')+(+t===0?(0).toFixed(d):t)+'%'},cls=v=>v>0?'up':v<0?'dn':'';
 const md=s=>+s.slice(5,7)+'/'+ +s.slice(8,10),ymd=s=>s.slice(2).replace(/-/g,'.');
-const S={tf:'d',per:120,off:0,ma:1,bb:1,sig:1,lv:1,tr:1,log:1,cur:null,acct:'10000',risk:'1',tab:'chart'};
+const S={tf:'d',per:120,off:0,ma:1,bb:1,sig:1,lv:1,tr:1,log:1,cur:null,tab:'chart'};
 let D,RU,A,W,sym='GOOGL',kr=false;
 function text(){
   const L=A.L,n=A.n,I=A.I,m100=I.ma[100][n],ch=A.c/A.prev-1,gap=L.buy1/A.c-1;
@@ -94,24 +94,16 @@ function read(i){
 const pick=e=>{if(!geo)return;const t=$('chart').getBoundingClientRect();read(Math.max(geo.a,Math.min(geo.b-1,geo.a+Math.floor((e.clientX-t.left)/geo.st))))};
 $('chart').addEventListener('pointermove',pick);$('chart').addEventListener('pointerdown',pick);$('chart').addEventListener('pointerleave',e=>{if(geo&&e.pointerType==='mouse')read(null)});
 $('chart').addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d||!geo)return;e.preventDefault();read(Math.max(geo.a,Math.min(geo.b-1,(S.cur??geo.b-1)+d)))});
-function size(){
-  const L=A.L,ac=parseFloat($('acct').value.replace(/,/g,'')),rk=parseFloat($('risk').value);S.acct=$('acct').value;S.risk=$('risk').value;
-  if(!(ac>0)||!(rk>0)||rk>100){$('size').innerHTML='';$('size-n').textContent='투자금은 0보다 크게, 허용 손실은 0~100 사이로 적어 주세요.';return}
-  const cap=A.above?.8:.3,want=rk/100/L.risk,p=Math.min(cap,want),amt=ac*p,s1=Math.floor(amt*5/8/L.buy1),s2=Math.floor(amt*3/8/L.buy2),loss=s1*(L.buy1-L.stop)+s2*(L.buy2-L.stop);
-  $('size').innerHTML=[['최대 비중',f1(p*100)+'%'],['손절 때 손실',usd(loss)],['1차 매수',s1.toLocaleString('en-US')+'주'],['2차 매수',s2.toLocaleString('en-US')+'주']].map(r=>`<div><small>${r[0]}</small><span class="num">${r[1]}</span></div>`).join('');
-  $('size-n').textContent=`${want>cap?`계산값 ${f1(want*100)}%가 상한을 넘어 ${cap*100}%로 줄였어요.`:`${A.young?'기록이 짧은 종목':A.above?'100일선 위':'하락 추세'} 상한은 ${cap*100}%예요.`} 수수료, 세금, 손절가 아래로 갑자기 떨어지는 경우는 넣지 않았어요. 입력값은 저장하지 않아요.`;
-}
-for(const i of['acct','risk'])$(i).addEventListener('input',()=>{size();keep()});
 const keep=()=>Stock.onchange?.();
 function tab(){for(const b of $('st-tabs').children)b.setAttribute('aria-pressed',b.dataset.v===S.tab);for(const x of document.querySelectorAll('#v-stock [data-tab]'))x.hidden=x.dataset.tab!==S.tab;chart()}
 $('st-tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.v;tab();keep()};
 function show(s){
-  s=s.replace(/-KS$/,'.KS');if(!D.px[s]||D.px[s].rows[0].length<6)s='GOOGL';kr=D.px[s].cur==='KRW';$('kr-note').hidden=!kr;$('acct-l').textContent=kr?'투자금(원)':'투자금(달러)';if(s!==sym){S.off=0;S.cur=null}sym=s;$('pick').value=s;
+  s=s.replace(/-KS$/,'.KS');if(!D.px[s]||D.px[s].rows[0].length<6)s='GOOGL';kr=D.px[s].cur==='KRW';$('kr-note').hidden=!kr;if(s!==sym){S.off=0;S.cur=null}sym=s;$('pick').value=s;
   A=Calc.analyze({asOf:D.asOf,stock:{symbol:s,rows:D.px[s].rows},ixic:D.ixic,vxn:D.vxn,macro:D.macro});const wr=Calc.weekly(A.rows);W={rows:wr,I:Calc.indicators(wr),sig:[]};
-  text();controls();ladder();size();tab();
+  text();controls();ladder();tab();
 }
 function init(d,rules,state){
-  D=d;RU=rules;for(const k in state||{})if(k in S&&k!=='cur')S[k]=state[k];$('acct').value=S.acct;$('risk').value=S.risk;
+  D=d;RU=rules;for(const k in state||{})if(k in S&&k!=='cur')S[k]=state[k];
   $('pick').innerHTML=Object.keys(D.px).map(s=>`<option value="${s}">${esc(RU.assets[s].n)} (${s.replace('.KS','')})</option>`).join('');
   $('pick').onchange=()=>{location.hash='stock-'+$('pick').value.toLowerCase().replace('.','-')};
   const ro=new ResizeObserver(()=>{if(A){ladder();chart()}});ro.observe($('chart'));ro.observe($('ladder'));
