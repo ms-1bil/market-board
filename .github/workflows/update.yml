@@ -34,10 +34,12 @@ jobs:
         run: node test/run.mjs
       - name: 자료 검사
         run: node scripts/check.mjs --write
+      - name: 올릴 사본 만들기
+        run: node scripts/stamp.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
       - name: 갱신 날짜 적기

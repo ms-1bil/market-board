@@ -4,3 +4,4 @@ rules*.json
 # 시세는 갱신할 때마다 새로 만들어 화면에만 올립니다
 site/data.json
 node_modules/
+_site/
